@@ -2,7 +2,7 @@ import { SVALY, PARTIE } from '../data/svaly.mjs';
 import { CVIKY } from '../data/cviky.mjs';
 import { R1 } from '../data/rodiny1.mjs';
 import { R2 } from '../data/rodiny2.mjs';
-import { VIDEA } from '../data/videa.mjs';
+import { VIDEA, PRESNE } from '../data/videa.mjs';
 import { FOTKY } from '../data/fotky.mjs';
 import { kresli, svalNa, CERVENA, ORANZOVA } from './postava.js';
 import { zoom } from './zoom.js';
@@ -82,7 +82,7 @@ function cvik(id) {
   <section><h2>Série a opakování</h2><div class="tab3"><table><thead><tr><th>Cíl</th><th>Série × opakování</th><th>Pauza</th></tr></thead><tbody>${SCH[r.typ].map(x => `<tr><th scope="row">${x[0]}</th><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('')}</tbody></table></div><p class="pozn">Zvol váhu, se kterou ti na konci série zbývají ještě jedno až tři čistá opakování.</p></section>
   <section><h2>Pro začátečníky</h2><div class="blok"><h3>Nastavení</h3><p>${r.z.n}</p></div><div class="blok"><h3>Startovní váha</h3><div class="vahy"><div class="${stav.sex === 'm' ? 'ja' : ''}"><small>Muž</small><b>${vaha(e, 0)}</b></div><div class="${stav.sex === 'z' ? 'ja' : ''}"><small>Žena</small><b>${vaha(e, 1)}</b></div></div><p class="pozn">Jen orientační začátek. ${['s', 'p', 'k'].includes(e.vaha[0]) ? 'Každý stroj má jiný převod, proto první sérii vždy zkus lehčí.' : 'Když nezvládneš 10 čistých opakování, uber.'}</p></div><div class="blok"><h3>Bezpečnost</h3><p>${r.z.b}</p></div>${leh && leh.id !== id ? `<div class="blok"><h3>Snazší varianta</h3><p>${r.z.l[1]}</p><p style="margin-top:10px"><a class="bt" href="#/cvik/${leh.id}">${esc(leh.nazev)}</a></p></div>` : ''}</section>
   ${e.vyb === 'stroj' || e.vyb === 'multi' ? `<section class="sfoto"><h2>Fotka stroje</h2><div class="fo"></div></section>` : ''}
-  ${v ? `<section><h2>Video</h2><button class="vid" aria-label="Přehrát video ${esc(v.n)}"><img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy"><span class="play">${ik('hraj')}</span></button><p class="pozn">${esc(v.n)}, kanál ${esc(v.k)}. ${v.cz ? 'Česky.' : 'V angličtině, české video k tomuto cviku jsem nenašel.'}${VIDEA[id] ? '' : ` Video ukazuje základní cvik ${r.n.toLowerCase()}, ne přesně tuto variantu.`}</p></section>` : ''}
+  ${v ? `<section><h2>Video</h2><button class="vid" aria-label="Přehrát video ${esc(v.n)}"><img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy"><span class="play">${ik('hraj')}</span></button><p class="pozn">${esc(v.n)}, kanál ${esc(v.k)}. ${v.cz ? 'České video.' : 'V angličtině, české video k tomuto cviku jsem nenašel.'}${(VIDEA[id] && !v.j) || PRESNE.has(id) ? '' : ' Ukazuje základní techniku, tato varianta nebo stroj se může v detailech lišit.'}</p></section>` : ''}
   <section><h2>Podobné cviky</h2></section>${EX.filter(x => x !== e && x.rod === e.rod).sort((a, b) => (!!a.zn !== !!e.zn) - (!!b.zn !== !!e.zn)).slice(0, 5).map(rad).join('') || EX.filter(x => x !== e && x.r.c === r.c).slice(0, 5).map(rad).join('')}</div>`;
   const hl = new Map([...e.ve.map(x => [x, ORANZOVA]), ...e.hl.map(x => [x, CERVENA])]);
   const obr = () => $$('.dve canvas', app).reduce((p, c) => p.then(() => zije(n) && kresli(c, { sex: stav.sex, view: c.dataset.v, hl, klid: true, krok: 2 })).catch(() => { }), Promise.resolve()); $$('.dve figure', app).forEach(g => g.onclick = async () => { const c = document.createElement('canvas'), v = $('canvas', g).dataset.v; await kresli(c, { sex: stav.sex, view: v, hl, klid: true }); celou(c.toDataURL(), 'Zapojené svaly'); });
