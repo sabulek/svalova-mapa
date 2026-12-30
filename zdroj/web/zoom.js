@@ -1,0 +1,12 @@
+// přiblížení dvěma prsty, posun, dvojité klepnutí
+export function zoom(box, el, { tap, max = 5 } = {}) {
+  let s = 1, x = 0, y = 0, pts = new Map(), d0 = 0, m0, moved = 0, last = 0, t0 = 0, timer; box.style.touchAction = 'none'; el.style.transformOrigin = '0 0';
+  const put = a => { const W = box.clientWidth, H = box.clientHeight, w = el.offsetWidth * s, h = el.offsetHeight * s, ox = el.offsetLeft, oy = el.offsetTop; const lim = (v, o, a, b) => a <= b ? (b - a) / 2 - o : Math.min(-o, Math.max(b - a - o, v)); if (s <= 1.001) { s = 1; x = y = 0; } else { x = lim(x, ox, w, W); y = lim(y, oy, h, H); } el.style.transition = a ? 'transform .28s cubic-bezier(.2,.8,.2,1)' : 'none'; el.style.transform = `translate(${x}px,${y}px) scale(${s})`; };
+  const at = (px, py, z, a) => { const r = box.getBoundingClientRect(), cx = px - r.left - el.offsetLeft, cy = py - r.top - el.offsetTop, k = Math.min(max, Math.max(1, z)); x = cx - (cx - x) * k / s; y = cy - (cy - y) * k / s; s = k; put(a); };
+  box.addEventListener('pointerdown', e => { if (e.target.closest('button,a')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { box.setPointerCapture(e.pointerId); } catch { } if (pts.size === 1) { moved = 0; t0 = Date.now(); } d0 = 0; });
+  box.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const q = [e.clientX, e.clientY]; pts.set(e.pointerId, q); if (pts.size === 1) { moved += Math.hypot(q[0] - p[0], q[1] - p[1]); if (s > 1) { x += q[0] - p[0]; y += q[1] - p[1]; put(); } } else { moved = 99; const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (d0) { x += m[0] - m0[0]; y += m[1] - m0[1]; at(m[0], m[1], s * d / d0); } d0 = d; m0 = m; } });
+  const up = e => { if (!pts.delete(e.pointerId)) return; d0 = 0; if (e.type === 'pointerup' && !pts.size && moved < 9 && Date.now() - t0 < 600) { const n = Date.now(); if (n - last < 300) { clearTimeout(timer); last = 0; at(e.clientX, e.clientY, s > 1.2 ? 1 : 2.6, 1); } else { last = n; const cx = e.clientX, cy = e.clientY; timer = setTimeout(() => { const r = el.getBoundingClientRect(); tap?.((cx - r.left) / r.width, (cy - r.top) / r.height); }, tap ? 230 : 0); } } };
+  box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  box.addEventListener('wheel', e => { e.preventDefault(); at(e.clientX, e.clientY, s * Math.exp(-e.deltaY * .002)); }, { passive: false });
+  return { reset: () => { s = 1; put(1); }, get s() { return s; } };
+}

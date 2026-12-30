@@ -1,0 +1,9 @@
+// oblíbené a nastavení v telefonu, vlastní fotky v IndexedDB
+const get = (k, d) => { try { return JSON.parse(localStorage.getItem('sm:' + k)) ?? d; } catch { return d; } }, set = (k, v) => { try { localStorage.setItem('sm:' + k, JSON.stringify(v)); } catch { } };
+export const stav = { sex: get('sex', 'm'), fav: new Set(get('fav', [])) };
+export const setSex = s => { stav.sex = s; set('sex', s); };
+export const prepniFav = id => { stav.fav.has(id) ? stav.fav.delete(id) : stav.fav.add(id); set('fav', [...stav.fav]); return stav.fav.has(id); };
+let db; const open = () => db ||= new Promise((ok, no) => { const r = indexedDB.open('svalova-mapa', 1); r.onupgradeneeded = () => r.result.createObjectStore('fotky'); r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; no(r.error); }; });
+const tx = async (m, f) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction('fotky', m), r = f(t.objectStore('fotky')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
+export const fotka = { get: id => tx('readonly', s => s.get(id)).then(v => v && new Blob([v.b], { type: v.t })).catch(() => null), del: id => tx('readwrite', s => s.delete(id)),
+  async put(id, file) { const url = URL.createObjectURL(file); try { const i = new Image(); await new Promise((ok, no) => { i.onload = ok; i.onerror = () => no(Error('Tenhle soubor není obrázek.')); i.src = url; }); const k = Math.min(1, 1600 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .86)); const buf = await b.arrayBuffer(); await tx('readwrite', s => s.put({ b: buf, t: 'image/jpeg' }, id)); navigator.storage?.persist?.(); } finally { URL.revokeObjectURL(url); } } };
