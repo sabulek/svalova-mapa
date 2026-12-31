@@ -4,7 +4,7 @@ import { R1 } from '../data/rodiny1.mjs';
 import { R2 } from '../data/rodiny2.mjs';
 import { VIDEA, PRESNE } from '../data/videa.mjs';
 import { FOTKY } from '../data/fotky.mjs';
-import { kresli, svalNa, CERVENA, ORANZOVA } from './postava.js';
+import { kresli, nacti, IDS, svalNa, CERVENA, ORANZOVA } from './postava.js';
 import { zoom } from './zoom.js';
 import { stav, setSex, prepniFav, fotka } from './uloz.js';
 const R = { ...R1, ...R2 }, $ = (q, e = document) => e.querySelector(q), $$ = (q, e = document) => [...e.querySelectorAll(q)], app = $('#app');
@@ -36,25 +36,32 @@ const fav = id => `<button class="fav" data-fav="${id}" aria-pressed="${stav.fav
 const rad = e => `<div class="rad"><a href="#/cvik/${e.id}"><img src="${thumb(e.id)}" alt="" loading="lazy" decoding="async" width="92" height="92"><div><b>${esc(e.nazev)}</b><span>${VYB[e.vyb]}, ${esc(e.hl.slice(0, 2).map(x => SV.get(x).cz.split(' – ')[1] ? kratce(x) : SV.get(x).cz).join(', ').toLowerCase())}</span></div></a>${fav(e.id)}</div>`;
 const KR = { pec: 'prsa', delt: 'ramena', trap: 'trapéz', bic: 'biceps', tri: 'triceps', bf: 'hamstring', gas: 'lýtko' }; const kratce = x => { const [a, b] = SV.get(x).cz.split(' – '); return (KR[x.split('_')[0]] || a) + ' ' + b.replace(' část', '').replace(' hlava', ''); };
 const seg = (sex = stav.sex) => `<div class="seg" role="group" aria-label="Postava"><button data-sex="m" aria-pressed="${sex === 'm'}">Muž</button><button data-sex="z" aria-pressed="${sex === 'z'}">Žena</button></div>`;
-let uklid = [], pohled = { view: 'front', layer: 'sup' }, filtr = { q: '', partie: '', vyb: '', zn: '' }, cislo = 0; const scr = new Map();
+let uklid = [], pohled = { view: 'front', layer: 'sup', vybran: null, z: null }, filtr = { q: '', partie: '', vyb: '', zn: '' }, cislo = 0; const scr = new Map();
 const zije = n => n === cislo;
 const chyba = (el, t) => { if (el) el.innerHTML = `<p class="prazdno">${t}</p>`; };
 // ---------- tělo
 function telo() {
-  app.innerHTML = `<div class="telo v"><div class="top"><h1>Svalová mapa</h1>${seg()}</div><div class="plocha"><div class="fig"><canvas aria-label="Anatomická postava, klepni na sval"></canvas></div><div class="nac">Kreslím postavu…</div><div class="jmeno" role="status"></div><p class="napoveda">Klepni na sval. Dvěma prsty přiblížíš.</p><button class="bt otoc" data-otoc>${ik('otoc')}<span></span></button></div><div class="ovl"><div class="seg" role="group" aria-label="Vrstva"><button data-l="sup">Povrch</button><button data-l="deep">Hloubka</button></div><a class="bt" href="#/svaly">Seznam svalů</a></div></div>`;
-  const c = $('canvas', app), pl = $('.plocha', app), jm = $('.jmeno', app), n = cislo; let f = null;
-  const z = zoom(pl, $('.fig', app), { tap: async (u, v) => { if (!f) return; const id = svalNa(f, u, v); if (!id) return; jm.textContent = SV.get(id).cz; jm.classList.add('on'); await kresli(c, { sex: stav.sex, ...pohled, hl: new Map([[id, CERVENA]]), klid: true }); setTimeout(() => zije(n) && (location.hash = '#/sval/' + id), 420); } });
-  const go = async () => { $$('[data-l]', app).forEach(b => b.setAttribute('aria-pressed', b.dataset.l === pohled.layer)); $('[data-otoc] span', app).textContent = pohled.view === 'front' ? 'Zezadu' : 'Zepředu'; try { const x = await kresli(c, { sex: stav.sex, ...pohled }); if (x && zije(n)) { f = x; $('.nac', app)?.remove(); } } catch { if (zije(n)) chyba($('.nac', app), 'Postavu se nepodařilo načíst. Zkontroluj připojení a otevři aplikaci znovu.'); } };
-  $$('[data-l]', app).forEach(b => b.onclick = () => { pohled.layer = b.dataset.l; go(); }); $('[data-otoc]', app).onclick = () => { pohled.view = pohled.view === 'front' ? 'back' : 'front'; z.reset(); go(); }; go();
+  app.innerHTML = `<div class="telo v"><div class="top"><h1>Svalová mapa</h1>${seg()}</div><div class="plocha"><div class="fig"><canvas aria-label="Anatomická postava, klepni na sval"></canvas></div><div class="nac">Kreslím postavu…</div><button class="bt otoc" data-otoc>${ik('otoc')}<span></span></button></div><div class="vyber" role="status"></div><div class="ovl"><div class="seg" role="group" aria-label="Vrstva"><button data-l="sup">Povrch</button><button data-l="deep">Hloubka</button></div><a class="bt" href="#/svaly">Seznam svalů</a></div></div>`;
+  const c = $('canvas', app), pl = $('.plocha', app), pan = $('.vyber', app), n = cislo; let f = null;
+  const panel = () => { const v = SV.get(pohled.vybran); pan.innerHTML = v ? `<a href="#/sval/${v.id}"><img src="img/sval/${v.id}.webp" alt="" width="60" height="60"><div><b>${v.cz}</b><span class="lat">${v.lat}</span></div><span class="bt hlavni">Detail</span></a>` : '<p>Klepni na sval a uvidíš, který to je. Dvěma prsty přiblížíš.</p>'; const im = $('img', pan); if (im) im.onerror = () => { im.style.visibility = 'hidden'; }; };
+  const obraz = async () => {
+    const { view, layer, vybran } = pohled, k = IDS.indexOf(vybran), sex = stav.sex; let vidi = false;
+    if (vybran) { vidi = (await nacti(sex, view, layer)).id.includes(k) || (layer === 'sup' && !!(await nacti(sex, view, 'deep').catch(() => null))?.id.includes(k)); if (!zije(n) || pohled.vybran !== vybran || pohled.view !== view || pohled.layer !== layer) return null; }
+    return kresli(c, { sex, view, layer, hl: vidi ? new Map([[vybran, CERVENA]]) : new Map(), klid: vidi });
+  };
+  const z = zoom(pl, $('.fig', app), { zmena: st => { pohled.z = st; }, tap: (u, v) => { if (!f) return; const id = svalNa(f, u, v); if (id === pohled.vybran) return; pohled.vybran = id; panel(); obraz().catch(() => { }); } });
+  const go = async () => { f = null; $$('[data-l]', app).forEach(b => b.setAttribute('aria-pressed', b.dataset.l === pohled.layer)); $('[data-otoc] span', app).textContent = pohled.view === 'front' ? 'Zezadu' : 'Zepředu'; try { const x = await obraz(); if (x && zije(n)) { f = x; $('.nac', app)?.remove(); } } catch { if (zije(n)) chyba($('.nac', app), 'Postavu se nepodařilo načíst. Zkontroluj připojení a otevři aplikaci znovu.'); } };
+  $$('[data-l]', app).forEach(b => b.onclick = () => { pohled.layer = b.dataset.l; go(); }); $('[data-otoc]', app).onclick = () => { pohled.view = pohled.view === 'front' ? 'back' : 'front'; z.reset(); go(); }; panel(); if (pohled.z) z.nastav(pohled.z); go();
 }
 function svaly() {
   app.innerHTML = `<div class="v"><div class="hl"><a class="ib" href="#/" data-zpet aria-label="Zpět">${ik('zpet')}</a></div><div class="nadp"><h1>Všechny svaly</h1></div>${PARTIE.map(([p, n]) => `<section><h2>${n}</h2>${SVALY.filter(s => s[1] === p).map(s => `<a class="sv" href="#/sval/${s[0]}"><span><b>${s[2]}</b><br><span class="lat">${s[3]}</span></span></a>`).join('')}</section>`).join('')}</div>`;
 }
 function sval(id) {
   const s = SV.get(id); if (!s) return nenalezeno(); const hl = EX.filter(e => e.hl.includes(id)), ve = EX.filter(e => e.ve.includes(id)); document.title = s.cz + ' | Svalová mapa'; const poradi = a => a.sort((x, y) => (!!x.zn - !!y.zn));
-  app.innerHTML = `<div class="v"><div class="hl"><a class="ib" href="#/" data-zpet aria-label="Zpět">${ik('zpet')}</a></div><div class="kresba"><img src="img/sval/${id}.webp" alt="${esc(s.cz)}, zvýrazněno červeně" width="900" height="900"></div><div class="nadp" style="padding-top:16px"><h1>${s.cz}</h1><p class="lat">${s.lat}</p></div><div class="pad"><div class="blok"><dl><dt style="margin-top:0">Začátek</dt><dd>${s.zac}</dd><dt>Úpon</dt><dd>${s.upon}</dd><dt>Funkce</dt><dd>${s.fce}</dd></dl></div></div>
+  app.innerHTML = `<div class="v"><div class="hl"><a class="ib" href="#/" data-zpet aria-label="Zpět">${ik('zpet')}</a></div><div class="kresba"><img src="img/sval/${id}.webp" alt="${esc(s.cz)}, zvýrazněno červeně" width="900" height="900"></div><div class="nadp" style="padding-top:16px"><h1>${s.cz}</h1><p class="lat">${s.lat}</p></div><div class="cips" aria-label="Svaly ze stejné partie">${SVALY.filter(x => x[1] === s.partie).map(x => `<a class="cip" href="#/sval/${x[0]}"${x[0] === id ? ' aria-current="page"' : ''}>${x[2]}</a>`).join('')}</div><div class="pad" style="padding-top:8px"><div class="blok"><dl><dt style="margin-top:0">Začátek</dt><dd>${s.zac}</dd><dt>Úpon</dt><dd>${s.upon}</dd><dt>Funkce</dt><dd>${s.fce}</dd></dl></div></div>
   <section><h2>Cviky na tento sval</h2><div class="leg"><span><i class="cr"></i>Hlavní sval: ${hl.length}</span><span><i class="co"></i>Pomáhá: ${ve.length}</span></div></section><div class="l1"></div>${ve.length ? '<section><h2>Pomáhá také při</h2></section><div class="l2"></div>' : ''}</div>`;
   const dej = (el, a) => { let n = 20; const go = () => { el.innerHTML = a.slice(0, n).map(rad).join('') + (a.length > n ? `<div class="pad" style="padding-top:12px"><button class="bt">Ukázat dalších ${a.length - n}</button></div>` : ''); const b = $('.bt', el); if (b) b.onclick = () => { n = a.length; go(); }; }; go(); };
+  pohled.vybran = id; $('.cip[aria-current]', app)?.scrollIntoView({ inline: 'center', block: 'nearest' });
   if (hl.length) dej($('.l1', app), poradi(hl)); else $('.l1', app).innerHTML = '<p class="pad pozn">Žádný cvik ho necílí samostatně, ale pomáhá u cviků níže.</p>'; if (ve.length) dej($('.l2', app), poradi(ve)); zoom($('.kresba', app), $('.kresba img', app)); $('.kresba', app).style.touchAction = 'pan-y pinch-zoom';
 }
 // ---------- cviky
@@ -126,7 +133,7 @@ function trasa(ev) {
 }
 let zpet = false; addEventListener('popstate', () => { zpet = !klik; klik = false; }); let klik = false;
 document.addEventListener('click', e => {
-  const l = e.target.closest('a[href^="#"]'); if (l) { if (l.hasAttribute('data-zpet') && hist > 0) { e.preventDefault(); hist -= 2; if (hist < -1) hist = -1; history.back(); return; } klik = true; }
+  const l = e.target.closest('a[href^="#"]'); if (l) { if (l.hasAttribute('data-zpet') && hist > 0) { e.preventDefault(); hist -= 2; if (hist < -1) hist = -1; history.back(); return; } klik = true; if (l.matches('.cip')) { e.preventDefault(); if (l.hash !== location.hash) { hist--; location.replace(l.hash); } else klik = false; } }
   const f = e.target.closest('[data-fav]'); if (f) { e.preventDefault(); const on = prepniFav(f.dataset.fav); $$(`[data-fav="${f.dataset.fav}"]`).forEach(b => b.setAttribute('aria-pressed', on)); return; }
   const s = e.target.closest('[data-sex]'); if (s && s.dataset.sex !== stav.sex) { setSex(s.dataset.sex); const y = scrollY; predtim = null; trasa(); scrollTo(0, y); }
 });

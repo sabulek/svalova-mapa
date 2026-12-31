@@ -24,8 +24,9 @@ nav.tab a{display:grid;place-content:center;justify-items:center;gap:2px;font-si
 .telo .plocha{flex:1;min-height:0;position:relative;overflow:hidden;background:radial-gradient(60% 46% at 50% 44%,#1d222b 0,var(--bg) 100%)}
 .telo .plocha{display:flex;justify-content:center}.telo .fig{flex:none;height:100%;aspect-ratio:2/5}.telo canvas{display:block;width:100%;height:100%}
 .telo .ovl{display:flex;justify-content:space-between;gap:8px;padding:10px 12px 12px;flex-wrap:wrap}
-.napoveda{position:absolute;left:12px;bottom:10px;max-width:130px;font-size:14px;line-height:1.3;color:var(--m);pointer-events:none}
-.jmeno{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--bone);color:#16181d;font-weight:600;padding:6px 14px;border-radius:10px;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none}.jmeno.on{opacity:1}
+.vyber{height:76px;flex:none;display:flex;align-items:center;padding:0 12px;border-top:1px solid var(--l);background:var(--p)}.vyber p{color:var(--m);font-size:16px;line-height:1.35}
+.vyber a{display:grid;grid-template-columns:60px 1fr auto;gap:12px;align-items:center;width:100%;text-decoration:none}.vyber img{width:60px;height:60px;border-radius:12px;background:var(--p2);display:block;object-fit:cover}.vyber div{min-width:0}.vyber b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:17.5px;line-height:1.2;font-weight:600}.vyber .lat{display:block;font-size:14.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+a.cip{display:inline-flex;align-items:center;text-decoration:none}.cip[aria-current]{background:var(--bone);color:#16181d}
 .nac{position:absolute;inset:0;display:grid;place-content:center;color:var(--m)}
 /* seznam */
 .lista{position:sticky;top:0;z-index:10;background:var(--bg);padding:calc(var(--st) + 10px) 0 8px;border-bottom:1px solid var(--l)}
