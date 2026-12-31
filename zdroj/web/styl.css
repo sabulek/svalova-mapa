@@ -66,3 +66,5 @@ dl{margin:0}dt{color:var(--m);font-size:15px;margin-top:12px}dd{margin:2px 0 0}
 @media(min-width:820px){#app{max-width:820px;margin:0 auto}.stage{height:480px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 .otoc{position:absolute;right:12px;bottom:10px}
+
+.sk h2{margin-bottom:0}.sk h2 small{font:600 17px/1 B,sans-serif;color:var(--m);margin-left:6px}.sk .pozn{margin:6px 0 4px}.rad span em{display:block;font-style:normal;font-weight:600;color:var(--t)}
